@@ -1,0 +1,17 @@
+{
+  "name": "pikon-prisma",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "generate": "prisma generate",
+    "studio": "prisma studio",
+    "seed": "tsx seed.ts"
+  },
+  "devDependencies": {
+    "@prisma/client": "^6.1.0",
+    "prisma": "^6.1.0",
+    "tsx": "^4.19.2"
+  }
+}

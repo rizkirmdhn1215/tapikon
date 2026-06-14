@@ -1,0 +1,181 @@
+generator client {
+  provider             = "prisma-client-py"
+  recursive_type_depth = 5
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  RESEARCHER
+  STUDENT
+}
+
+enum ModelType {
+  RANDOM_FOREST
+  CNN
+  HYBRID
+}
+
+enum TrainingStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  STOPPED
+}
+
+enum EndpointStatus {
+  NOT_STARTED
+  APPROACHING_ENDPOINT
+  ENDPOINT_REACHED
+  OVER_TITRATED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(STUDENT)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  datasets    Dataset[]
+  predictions Prediction[]
+  trainings   TrainingHistory[]
+
+  @@map("users")
+}
+
+model Dataset {
+  id                String   @id @default(uuid())
+  imagePath         String   @map("image_path")
+  solutionName      String   @map("solution_name")
+  indicatorType     String   @map("indicator_type")
+  actualPh          Float?   @map("actual_ph")
+  lightingCondition String?  @map("lighting_condition")
+  cameraAngle       String?  @map("camera_angle")
+  distanceCm        Float?   @map("distance_cm")
+  rgbMean           Json?    @map("rgb_mean")
+  rgbStd            Json?    @map("rgb_std")
+  hsvMean           Json?    @map("hsv_mean")
+  hsvStd            Json?    @map("hsv_std")
+  labMean           Json?    @map("lab_mean")
+  labStd            Json?    @map("lab_std")
+  croppedImagePath  String?  @map("cropped_image_path")
+  uploadedById      String?  @map("uploaded_by_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([solutionName])
+  @@index([indicatorType])
+  @@index([actualPh])
+  @@map("datasets")
+}
+
+model Prediction {
+  id              String         @id @default(uuid())
+  imagePath       String         @map("image_path")
+  predictedPh     Float          @map("predicted_ph")
+  confidence      Float
+  endpointStatus  EndpointStatus @map("endpoint_status")
+  modelVersionId  String         @map("model_version_id")
+  modelType       ModelType      @map("model_type")
+  inferenceTimeMs Float?         @map("inference_time_ms")
+  userId          String?        @map("user_id")
+  metadata        Json?
+  createdAt       DateTime       @default(now()) @map("created_at")
+
+  modelVersion ModelVersion @relation(fields: [modelVersionId], references: [id])
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("predictions")
+}
+
+model TrainingHistory {
+  id              String         @id @default(uuid())
+  modelType       ModelType      @map("model_type")
+  status          TrainingStatus @default(PENDING)
+  epochs          Int            @default(50)
+  batchSize       Int            @default(32) @map("batch_size")
+  learningRate    Float?         @map("learning_rate")
+  trainLoss       Float?         @map("train_loss")
+  valLoss         Float?         @map("val_loss")
+  mae             Float?
+  rmse            Float?
+  r2Score         Float?         @map("r2_score")
+  historyJson     Json?          @map("history_json")
+  tensorboardPath String?        @map("tensorboard_path")
+  modelVersionId  String?        @map("model_version_id")
+  startedById     String?        @map("started_by_id")
+  startedAt       DateTime?      @map("started_at")
+  completedAt     DateTime?      @map("completed_at")
+  errorMessage    String?        @map("error_message")
+  createdAt       DateTime       @default(now()) @map("created_at")
+
+  modelVersion ModelVersion? @relation(fields: [modelVersionId], references: [id])
+  startedBy    User?         @relation(fields: [startedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([modelType])
+  @@map("training_history")
+}
+
+model ModelVersion {
+  id            String    @id @default(uuid())
+  version       String    @unique
+  modelType     ModelType @map("model_type")
+  filePath      String    @map("file_path")
+  modelSizeMb   Float?    @map("model_size_mb")
+  mae           Float?
+  rmse          Float?
+  r2Score       Float?    @map("r2_score")
+  inferenceMs   Float?    @map("inference_ms")
+  isActive      Boolean   @default(false) @map("is_active")
+  metadata      Json?
+  trainedAt     DateTime? @map("trained_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  predictions     Prediction[]
+  trainingHistory TrainingHistory[]
+
+  @@index([modelType])
+  @@index([isActive])
+  @@map("model_versions")
+}
+
+model SystemLog {
+  id        String   @id @default(uuid())
+  level     String
+  module    String
+  message   String
+  details   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([level])
+  @@index([createdAt])
+  @@map("system_logs")
+}
+
+model EndpointConfig {
+  id                  String  @id @default(uuid())
+  name                String  @unique @default("default")
+  endpointPhMin       Float   @default(6.8) @map("endpoint_ph_min")
+  endpointPhMax       Float   @default(7.2) @map("endpoint_ph_max")
+  approachingPhMin    Float   @default(6.0) @map("approaching_ph_min")
+  approachingPhMax    Float   @default(8.0) @map("approaching_ph_max")
+  overTitratedPh      Float   @default(8.5) @map("over_titrated_ph")
+  underTitratedPh     Float   @default(5.5) @map("under_titrated_ph")
+  isActive            Boolean @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@map("endpoint_configs")
+}

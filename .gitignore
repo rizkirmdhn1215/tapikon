@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Build
+.next/
+dist/
+build/
+*.egg-info/
+
+# ML artifacts
+models/*.h5
+models/*.pkl
+tensorboard/
+uploads/
+!uploads/.gitkeep
+!models/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Prisma
+prisma/migrations/**/migration_lock.toml
+
+# Logs
+*.log
+logs/
+
+# Docker
+.docker/

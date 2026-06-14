@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pikon-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pikon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pikon_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-pikon_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pikon} -d ${POSTGRES_DB:-pikon_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: pikon-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pikon}:${POSTGRES_PASSWORD:-pikon_secret}@postgres:5432/${POSTGRES_DB:-pikon_db}
+      UPLOAD_DIR: /app/uploads
+      MODEL_DIR: /app/models
+      TENSORBOARD_DIR: /app/tensorboard
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+    volumes:
+      - uploads_data:/app/uploads
+      - models_data:/app/models
+      - tensorboard_data:/app/tensorboard
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: pikon-frontend
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  uploads_data:
+  models_data:
+  tensorboard_data:
